@@ -4,8 +4,8 @@ import os
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "change-this-development-key")
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "false"
-ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver,'civic-connect-ha.vercel.app',").split(",")
+DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "true"
+ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,testserver,").split(",")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -71,7 +71,3 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "challenge_list"
 LOGOUT_REDIRECT_URL = "login"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-CSRF_TRUSTED_ORIGINS = [
-    'https://civic-connect-ha.vercel.app',
-]
