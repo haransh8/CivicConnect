@@ -1,0 +1,82 @@
+{% extends 'challenges/base.html' %}
+{% block title %}My profile | CivicConnect{% endblock %}
+{% block content %}
+<section class="dashboard-hero profile-hero">
+  <div class="hero-with-ring">
+    <div>
+      <p class="eyebrow">{{ profile.get_role_display }} profile</p>
+      <h1>{{ user.get_full_name|default:user.username }}</h1>
+      <p>Keep your skills and interests current so CivicConnect surfaces the most relevant challenges for you.</p>
+      {% if next_badge %}
+      <p class="ring-caption">{{ points_to_next }} pts until <strong>{{ next_badge.icon }} {{ next_badge.name }}</strong></p>
+      {% else %}
+      <p class="ring-caption">Top badge tier unlocked!</p>
+      {% endif %}
+    </div>
+    <div class="points-ring-wrap" aria-label="{{ profile.points }} innovation points, {{ ring_percent }} percent to next badge">
+      <svg class="points-ring" viewBox="0 0 100 100">
+        <circle class="ring-track" cx="50" cy="50" r="42" />
+        <circle class="ring-fill" cx="50" cy="50" r="42" style="--ring-offset: {{ ring_dashoffset }};" />
+      </svg>
+      <div class="ring-center">
+        <strong class="ring-value">{{ profile.points }}</strong>
+        <small>pts</small>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="dashboard-columns profile-layout">
+  <section class="panel">
+    <p class="eyebrow">Edit profile</p>
+    <h2>Skills, interests &amp; bio</h2>
+    <form method="post" action="{% url 'profile' %}" class="profile-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="button" type="submit">Save profile</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <p class="eyebrow">Recognition</p>
+    <h2>Your badges</h2>
+    <div class="badge-grid">
+      {% for badge in all_badges %}
+      <article class="badge-card {% if badge.pk in earned_badge_ids %}is-earned{% else %}is-locked{% endif %}">
+        <span class="badge-icon" aria-hidden="true">{{ badge.icon }}</span>
+        <div>
+          <strong>{{ badge.name }}</strong>
+          <small>{{ badge.description }}</small>
+          <span class="badge-req">
+            {% if badge.pk in earned_badge_ids %}Unlocked{% else %}Requires {{ badge.points_required }} pts{% endif %}
+          </span>
+        </div>
+      </article>
+      {% empty %}
+      <p class="meta">Badges will appear once configured.</p>
+      {% endfor %}
+    </div>
+  </section>
+</section>
+
+<section class="panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Recommended for you</p>
+      <h2>Matched to your skills &amp; interests</h2>
+    </div>
+    <a href="{% url 'challenge_list' %}">Browse all →</a>
+  </div>
+  <div class="compact-grid">
+    {% for challenge in recommendations %}
+    <a class="compact-card" href="{{ challenge.get_absolute_url }}">
+      <span>{{ challenge.get_category_display }}</span>
+      <strong>{{ challenge.title }}</strong>
+      <small>{{ challenge.partner|default:'Community partner' }}</small>
+    </a>
+    {% empty %}
+    <p class="meta">No open challenges right now.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

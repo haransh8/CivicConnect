@@ -1,0 +1,257 @@
+{% extends 'challenges/auth_base.html' %}
+{% block title %}Create account | CivicConnect{% endblock %}
+{% block topbar_action %}
+  <a class="auth-ghost-link" href="{% url 'login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">← Back to sign in</a>
+{% endblock %}
+{% block content %}
+<section class="auth-shell auth-shell-standalone">
+  <aside class="auth-showcase auth-showcase-animated">
+    <div class="auth-showcase-header">
+      <div class="auth-showcase-copy">
+        <p class="eyebrow">Join the ecosystem</p>
+        <h1>Start building civic solutions together.</h1>
+        <p class="auth-lead">Create your profile to collaborate with universities, industry partners, NGOs, and mentors across live challenges.</p>
+      </div>
+      <div class="auth-orbit-emblem" aria-hidden="true">
+        <div class="auth-orbit-ring">
+          <span class="orbit-node n1"><span>♻</span></span>
+          <span class="orbit-node n2"><span>✦</span></span>
+          <span class="orbit-node n3"><span>⌁</span></span>
+        </div>
+        <div class="auth-orbit-core">
+          <strong>Build<br>Together</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="role-preview-card is-updating">
+      <div class="role-preview-top">
+        <span class="role-badge">Role-tailored onboarding</span>
+        <span class="role-dest">→ Instant workspace access</span>
+      </div>
+      <h2>Pick the role that fits your work</h2>
+      <p>Your dashboard adapts automatically—whether you are prototyping solutions, coordinating university cohorts, or publishing challenges.</p>
+      <ul class="role-perks">
+        <li>Match with challenges aligned to your skills and interests</li>
+        <li>Form teams, manage tasks, and share live GitHub or demo links</li>
+        <li>Track measurable progress from concept to pilot delivery</li>
+      </ul>
+    </div>
+
+    <div class="auth-pulse" aria-label="Live platform activity">
+      <div><strong>{{ platform_stats.challenges }}</strong><span>live challenges</span></div>
+      <div><strong>{{ platform_stats.partners }}</strong><span>partner orgs</span></div>
+      <div><strong>{{ platform_stats.teams }}</strong><span>active teams</span></div>
+    </div>
+  </aside>
+
+  <section class="auth-card auth-card-elevated" aria-label="Create account form">
+    <div class="auth-card-shimmer" aria-hidden="true"></div>
+
+    <div class="auth-panel-head">
+      <p class="auth-kicker">New member</p>
+      <h2>Create your account</h2>
+      <p>Set up your CivicConnect profile in under a minute.</p>
+    </div>
+
+    {% if signup_form.errors %}
+    <div class="auth-alert auth-shake" role="alert">
+      <strong>Please review the highlighted fields below.</strong>
+      {% if signup_form.non_field_errors %}<span>{{ signup_form.non_field_errors|join:' ' }}</span>{% endif %}
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'register' %}" class="auth-form" id="signup-form" novalidate>
+      {% csrf_token %}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+      <div class="field-group">
+        <label>I am joining as</label>
+        <div class="role-picker" id="signup-role-picker">
+          <button type="button" class="role-pick is-selected" data-role-value="student">
+            <strong>Student</strong>
+            <small>Build solutions</small>
+          </button>
+          <button type="button" class="role-pick" data-role-value="university">
+            <strong>University</strong>
+            <small>Coordinate cohorts</small>
+          </button>
+          <button type="button" class="role-pick" data-role-value="organization">
+            <strong>Partner</strong>
+            <small>Post challenges</small>
+          </button>
+        </div>
+        <div class="visually-hidden-select">{{ signup_form.role }}</div>
+        {% if signup_form.role.errors %}<p class="field-error">{{ signup_form.role.errors|join:', ' }}</p>{% endif %}
+      </div>
+
+      <div class="field-row-2">
+        <div class="field-group">
+          <label for="{{ signup_form.first_name.id_for_label }}">First name</label>
+          {{ signup_form.first_name }}
+          {% if signup_form.first_name.errors %}<p class="field-error">{{ signup_form.first_name.errors|join:', ' }}</p>{% endif %}
+        </div>
+        <div class="field-group">
+          <label for="{{ signup_form.last_name.id_for_label }}">Last name</label>
+          {{ signup_form.last_name }}
+          {% if signup_form.last_name.errors %}<p class="field-error">{{ signup_form.last_name.errors|join:', ' }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div class="field-row-2">
+        <div class="field-group">
+          <label for="{{ signup_form.username.id_for_label }}">Username</label>
+          {{ signup_form.username }}
+          {% if signup_form.username.errors %}<p class="field-error">{{ signup_form.username.errors|join:', ' }}</p>{% endif %}
+        </div>
+        <div class="field-group">
+          <label for="{{ signup_form.email.id_for_label }}">Email</label>
+          {{ signup_form.email }}
+          {% if signup_form.email.errors %}<p class="field-error">{{ signup_form.email.errors|join:', ' }}</p>{% endif %}
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="{{ signup_form.skills.id_for_label }}">{{ signup_form.skills.label }}</label>
+        {{ signup_form.skills }}
+      </div>
+
+      <div class="field-group">
+        <div class="field-label-row">
+          <label for="{{ signup_form.password1.id_for_label }}">Password</label>
+          <span class="strength-label" id="strength-label"></span>
+        </div>
+        <div class="input-wrap">
+          {{ signup_form.password1 }}
+          <button type="button" class="input-action password-toggle" data-toggle-password="{{ signup_form.password1.id_for_label }}" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        <div class="strength-meter" aria-hidden="true"><span id="strength-bar"></span></div>
+        {% if signup_form.password1.errors %}<p class="field-error">{{ signup_form.password1.errors|join:', ' }}</p>{% endif %}
+      </div>
+
+      <div class="field-group">
+        <div class="field-label-row">
+          <label for="{{ signup_form.password2.id_for_label }}">Confirm password</label>
+          <span class="match-label" id="match-label"></span>
+        </div>
+        <div class="input-wrap">
+          {{ signup_form.password2 }}
+          <button type="button" class="input-action password-toggle" data-toggle-password="{{ signup_form.password2.id_for_label }}" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        {% if signup_form.password2.errors %}<p class="field-error">{{ signup_form.password2.errors|join:', ' }}</p>{% endif %}
+      </div>
+
+      <button class="button auth-submit auth-submit-animated" type="submit" id="signup-submit">
+        <span class="btn-spinner" aria-hidden="true"></span>
+        <span class="btn-label">Create account &amp; enter workspace →</span>
+      </button>
+    </form>
+
+    <footer class="auth-card-footer">
+      <span>Already have an account?</span>
+      <a href="{% url 'login' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Sign in here →</a>
+    </footer>
+  </section>
+</section>
+
+<script>
+(function () {
+  document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    const input = document.getElementById(btn.dataset.togglePassword);
+    if (!input) return;
+    btn.addEventListener("click", () => {
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.textContent = showing ? "Show" : "Hide";
+      btn.setAttribute("aria-pressed", showing ? "false" : "true");
+      btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      input.focus();
+    });
+  });
+
+  const roleSelect = document.getElementById("{{ signup_form.role.id_for_label }}");
+  const rolePicks = document.querySelectorAll("#signup-role-picker .role-pick");
+  if (roleSelect && rolePicks.length) {
+    const syncRolePicks = (value) => {
+      rolePicks.forEach((btn) => {
+        btn.classList.toggle("is-selected", btn.dataset.roleValue === value);
+      });
+    };
+    syncRolePicks(roleSelect.value);
+    rolePicks.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        roleSelect.value = btn.dataset.roleValue;
+        syncRolePicks(btn.dataset.roleValue);
+      });
+    });
+  }
+
+  const pass1 = document.getElementById("{{ signup_form.password1.id_for_label }}");
+  const pass2 = document.getElementById("{{ signup_form.password2.id_for_label }}");
+  const strengthBar = document.getElementById("strength-bar");
+  const strengthLabel = document.getElementById("strength-label");
+  const matchLabel = document.getElementById("match-label");
+
+  function updateStrength() {
+    if (!pass1 || !strengthBar || !strengthLabel) return;
+    const val = pass1.value;
+    if (!val) {
+      strengthBar.style.width = "0%";
+      strengthBar.dataset.level = "";
+      strengthLabel.textContent = "";
+      return;
+    }
+    let score = 0;
+    if (val.length >= 8) score++;
+    if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score++;
+    if (/\d/.test(val)) score++;
+    if (/[^A-Za-z0-9]/.test(val)) score++;
+
+    const levels = [
+      { width: "25%", label: "Weak", level: "weak" },
+      { width: "50%", label: "Fair", level: "fair" },
+      { width: "75%", label: "Good", level: "good" },
+      { width: "100%", label: "Strong", level: "strong" }
+    ];
+    const current = levels[Math.max(0, score - 1)];
+    strengthBar.style.width = current.width;
+    strengthBar.dataset.level = current.level;
+    strengthLabel.textContent = current.label;
+    strengthLabel.dataset.level = current.level;
+  }
+
+  function updateMatch() {
+    if (!pass1 || !pass2 || !matchLabel) return;
+    if (!pass2.value) {
+      matchLabel.textContent = "";
+      matchLabel.dataset.state = "";
+      return;
+    }
+    const matches = pass1.value === pass2.value;
+    matchLabel.textContent = matches ? "Passwords match" : "Passwords do not match";
+    matchLabel.dataset.state = matches ? "match" : "mismatch";
+  }
+
+  if (pass1) {
+    pass1.addEventListener("input", () => {
+      updateStrength();
+      updateMatch();
+    });
+  }
+  if (pass2) {
+    pass2.addEventListener("input", updateMatch);
+  }
+
+  const signupForm = document.getElementById("signup-form");
+  const signupSubmit = document.getElementById("signup-submit");
+  if (signupForm && signupSubmit) {
+    signupForm.addEventListener("submit", () => {
+      signupSubmit.classList.add("is-loading");
+      signupSubmit.disabled = true;
+      const label = signupSubmit.querySelector(".btn-label");
+      if (label) label.textContent = "Creating account…";
+    });
+  }
+})();
+</script>
+{% endblock %}

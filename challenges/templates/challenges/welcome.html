@@ -1,0 +1,177 @@
+{% extends 'challenges/auth_base.html' %}
+{% block title %}Welcome | CivicConnect{% endblock %}
+{% block topbar_action %}
+  {% if user.is_authenticated %}
+  <a class="auth-ghost-link" href="{% url 'challenge_list' %}">Workspace →</a>
+  {% else %}
+  <a class="auth-ghost-link" href="{% url 'login' %}">Sign in</a>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<section class="welcome-compact-card" id="welcome-hero">
+  <canvas class="welcome-particles" id="welcome-particles" aria-hidden="true"></canvas>
+
+  <div class="welcome-compact-inner">
+    <p class="eyebrow">Welcome to CivicConnect</p>
+    <h1 class="welcome-headline" id="welcome-headline">
+      <span class="word-reveal" style="--wi:0">Turn</span>
+      <span class="word-reveal" style="--wi:1">societal</span>
+      <span class="word-reveal" style="--wi:2">challenges</span>
+      <span class="word-reveal" style="--wi:3">into</span>
+      <span class="word-reveal" style="--wi:4">shared</span>
+      <span class="word-reveal" style="--wi:5">solutions.</span>
+    </h1>
+    <p class="welcome-intro-text">
+      CivicConnect brings together students, universities, NGOs, public agencies, and mentors to tackle real community challenges—from framing the problem and coordinating Kanban teams to shipping working pilots.
+    </p>
+
+    <div class="welcome-inline-stats" aria-label="Platform highlights">
+      <span><strong data-countup="{{ stats.challenges }}">{{ stats.challenges }}</strong> challenges</span>
+      <span><strong data-countup="{{ stats.partners }}">{{ stats.partners }}</strong> partners</span>
+      <span><strong data-countup="{{ stats.solutions }}">{{ stats.solutions }}</strong> solutions</span>
+      <span><strong data-countup="{{ stats.teams }}">{{ stats.teams }}</strong> teams</span>
+    </div>
+
+    <div class="welcome-cta-row">
+      {% if user.is_authenticated %}
+      <a class="button" href="{% url 'challenge_list' %}">Open workspace →</a>
+      <a class="auth-ghost-link" href="{% url 'dashboard' %}">Go to dashboard</a>
+      {% else %}
+      <a class="button" href="{% url 'register' %}">Join CivicConnect →</a>
+      <a class="auth-ghost-link" href="{% url 'login' %}">Already a member? Sign in</a>
+      {% endif %}
+    </div>
+
+    {% if organizations %}
+    <div class="partner-marquee welcome-compact-marquee" aria-label="Partner organisations">
+      <div class="marquee-track">
+        {% for org in organizations %}
+        <span class="marquee-item">✦ {{ org.name }}</span>
+        {% endfor %}
+        {% for org in organizations %}
+        <span class="marquee-item" aria-hidden="true">✦ {{ org.name }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<script>
+(function () {
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  if (!reducedMotion) {
+    document.querySelectorAll("[data-countup]").forEach((el) => {
+      const target = parseInt(el.dataset.countup || "0", 10);
+      if (!target) return;
+      const start = performance.now();
+      function step(now) {
+        const p = Math.min((now - start) / 650, 1);
+        el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
+        if (p < 1) requestAnimationFrame(step);
+        else el.textContent = String(target);
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  const canvas = document.getElementById("welcome-particles");
+  const hero = document.getElementById("welcome-hero");
+  if (canvas && !reducedMotion && hero) {
+    const ctx = canvas.getContext("2d");
+    let width = 0, height = 0, animId = null, isVisible = true;
+    const pointer = { x: null, y: null };
+    const particles = [];
+
+    function resize() {
+      const rect = hero.getBoundingClientRect();
+      width = canvas.width = Math.max(rect.width, 300);
+      height = canvas.height = Math.max(rect.height, 220);
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    for (let i = 0; i < 32; i++) {
+      particles.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.5,
+        vy: (Math.random() - 0.5) * 0.5,
+        r: 1.4 + Math.random() * 1.6
+      });
+    }
+
+    if (finePointer) {
+      hero.addEventListener("pointermove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = e.clientX - rect.left;
+        pointer.y = e.clientY - rect.top;
+      });
+      hero.addEventListener("pointerleave", () => {
+        pointer.x = null;
+        pointer.y = null;
+      });
+    }
+
+    function drawFrame() {
+      if (!isVisible || document.hidden) {
+        animId = null;
+        return;
+      }
+      ctx.clearRect(0, 0, width, height);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < 0 || p.x > width) p.vx *= -1;
+        if (p.y < 0 || p.y > height) p.vy *= -1;
+
+        if (pointer.x !== null) {
+          const dx = pointer.x - p.x;
+          const dy = pointer.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 120 && dist > 1) {
+            p.x += (dx / dist) * 0.4;
+            p.y += (dy / dist) * 0.4;
+            ctx.strokeStyle = "rgba(154,230,202," + (0.28 * (1 - dist / 120)).toFixed(2) + ")";
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(pointer.x, pointer.y);
+            ctx.stroke();
+          }
+        }
+
+        ctx.fillStyle = "rgba(223,245,236,0.68)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const q = particles[j];
+          const d = Math.hypot(p.x - q.x, p.y - q.y);
+          if (d < 95) {
+            ctx.strokeStyle = "rgba(154,230,202," + (0.15 * (1 - d / 95)).toFixed(2) + ")";
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(q.x, q.y);
+            ctx.stroke();
+          }
+        }
+      }
+      animId = requestAnimationFrame(drawFrame);
+    }
+
+    const visObserver = new IntersectionObserver((entries) => {
+      isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+      if (isVisible && !animId) animId = requestAnimationFrame(drawFrame);
+    }, { threshold: 0.05 });
+    visObserver.observe(hero);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && isVisible && !animId) animId = requestAnimationFrame(drawFrame);
+    });
+  }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends 'challenges/base.html' %}
+{% block title %}{{ challenge.title }} | CivicConnect{% endblock %}
+{% block content %}
+<article class="detail">
+  <p class="detail-badges">
+    <span class="tag">{{ challenge.get_category_display }}</span>
+    <span class="status {{ challenge.status }}">{{ challenge.get_status_display }}</span>
+    {% with info=challenge.deadline_info %}
+      {% if info %}<span class="deadline-chip {{ info.tone }}">⏱ {{ info.label }}</span>{% endif %}
+    {% endwith %}
+  </p>
+  <h1>{{ challenge.title }}</h1>
+  <p class="summary">{{ challenge.summary }}</p>
+  <div class="meta"><strong>Partner:</strong> {{ challenge.partner|default:'Community submitted' }} · <strong>Location:</strong> {{ challenge.location|default:'Open collaboration' }}{% if challenge.deadline %} · <strong>Deadline:</strong> {{ challenge.deadline }}{% endif %}</div>
+  <div class="body">{{ challenge.description|linebreaks }}</div>
+  {% if user.is_authenticated and challenge.status == 'open' %}
+  <a class="button" href="{% url 'submit_solution' challenge.pk %}">Submit a solution</a>
+  {% endif %}
+</article>
+<section class="solutions"><div class="section-head"><div><p class="eyebrow">Project pipeline</p><h2>Solutions and delivery progress</h2></div>{% if user.is_authenticated %}<a href="{% url 'create_team' %}">Create a team →</a>{% endif %}</div>{% for solution in solutions %}<article class="solution"><div class="solution-top"><div><span class="status">{{ solution.get_stage_display }}</span><h3>{{ solution.title }}</h3><p class="team">{{ solution.team_name }}{% if solution.collaborating_organization %} · {{ solution.collaborating_organization }}{% endif %}</p></div><strong>{{ solution.progress }}%</strong></div><div class="progress"><span style="width: {{ solution.progress }}%"></span></div><p>{{ solution.proposal|linebreaksbr }}</p><p class="evidence">{% if solution.document %}<a href="{{ solution.document.url }}">Document</a>{% endif %}{% if solution.github_url %}<a href="{{ solution.github_url }}" target="_blank" rel="noopener">GitHub repository</a>{% endif %}{% if solution.prototype_url %}<a href="{{ solution.prototype_url }}" target="_blank" rel="noopener">Prototype / demo</a>{% endif %}{% if solution.team %}<a href="{% url 'team_detail' solution.team.pk %}">Project room</a>{% endif %}</p></article>{% empty %}<p>Be the first team to contribute a solution.</p>{% endfor %}</section>
+<section class="discussion"><div class="section-head"><div><p class="eyebrow">Discussion room</p><h2>Questions, ideas, and mentor feedback</h2></div></div>{% for comment in comments %}<article class="comment {% if comment.is_mentor_feedback %}mentor-comment{% endif %}"><strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong>{% if comment.is_mentor_feedback %}<span>Mentor feedback</span>{% endif %}<p>{{ comment.body|linebreaksbr }}</p></article>{% empty %}<p>No discussion yet—start with a useful question or resource.</p>{% endfor %}{% if user.is_authenticated %}<form method="post" action="{% url 'add_comment' challenge.pk %}">{% csrf_token %}{{ comment_form.as_p }}<button class="button" type="submit">Post to discussion</button></form>{% endif %}</section>
+{% endblock %}

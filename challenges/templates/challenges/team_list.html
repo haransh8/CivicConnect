@@ -1,0 +1,6 @@
+{% extends 'challenges/base.html' %}
+{% block title %}Teams | CivicConnect{% endblock %}
+{% block content %}
+<section class="section-head page-heading"><div><p class="eyebrow">Collaboration network</p><h1>Teams turning ideas into pilots</h1></div><a class="button" href="{% url 'create_team' %}">Create a team</a></section>
+<section class="grid">{% for team in teams %}<article class="card"><span class="tag">{{ team.member_count }} members</span><h3><a href="{% url 'team_detail' team.pk %}">{{ team.name }}</a></h3><p>{{ team.description|default:'A cross-sector team building a practical solution.' }}</p><footer><span>{{ team.challenge.title }}</span><span>Led by {{ team.owner.get_full_name|default:team.owner.username }}</span></footer></article>{% empty %}<p>No teams yet. Create the first project team.</p>{% endfor %}</section>
+{% endblock %}

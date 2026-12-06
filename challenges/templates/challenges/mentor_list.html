@@ -1,0 +1,107 @@
+{% extends 'challenges/base.html' %}
+{% block title %}Mentors | CivicConnect{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">Mentor connect</p>
+  <h1>Expert perspective when it matters.</h1>
+  <p>Request focused guidance from industry professionals, schedule sessions, and review mentor feedback.</p>
+</section>
+
+{% if is_mentor %}
+<section class="panel mentor-inbox-panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Mentor inbox</p>
+      <h2>Incoming mentorship requests</h2>
+    </div>
+    <span class="tag">{{ inbox_entries|length }} requests</span>
+  </div>
+  <div class="inbox-list">
+    {% for entry in inbox_entries %}
+    <article class="inbox-item">
+      <div class="inbox-item-head">
+        <div>
+          <strong>{{ entry.req.student.get_full_name|default:entry.req.student.username }}</strong>
+          {% if entry.req.challenge %} · <a href="{{ entry.req.challenge.get_absolute_url }}">{{ entry.req.challenge.title }}</a>{% endif %}
+        </div>
+        <span class="status {{ entry.req.status }}">{{ entry.req.get_status_display }}</span>
+      </div>
+      <p class="inbox-note">{{ entry.req.note }}</p>
+      <form method="post" action="{% url 'respond_mentor_request' entry.req.pk %}" class="inbox-reply-form">
+        {% csrf_token %}
+        <div class="inbox-form-grid">
+          <div class="field-group">
+            <label for="{{ entry.form.status.id_for_label }}-{{ entry.req.pk }}">Status</label>
+            {{ entry.form.status }}
+          </div>
+          <div class="field-group">
+            <label for="{{ entry.form.scheduled_at.id_for_label }}-{{ entry.req.pk }}">Session date &amp; time</label>
+            {{ entry.form.scheduled_at }}
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="{{ entry.form.feedback.id_for_label }}-{{ entry.req.pk }}">Feedback &amp; session notes</label>
+          {{ entry.form.feedback }}
+        </div>
+        <button class="button" type="submit">Save response</button>
+      </form>
+    </article>
+    {% empty %}
+    <p class="meta">No mentorship requests in your inbox yet.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if my_requests %}
+<section class="panel mentor-replies-panel">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Your mentorship requests</p>
+      <h2>Responses &amp; scheduled sessions</h2>
+    </div>
+  </div>
+  <div class="reply-list">
+    {% for req in my_requests %}
+    <article class="reply-card">
+      <div class="inbox-item-head">
+        <div>
+          <strong>{{ req.mentor }}</strong>
+          {% if req.mentor.organization %} · <span class="meta">{{ req.mentor.organization }}</span>{% endif %}
+          {% if req.challenge %}<div><small>Challenge: {{ req.challenge.title }}</small></div>{% endif %}
+        </div>
+        <span class="status {{ req.status }}">{{ req.get_status_display }}</span>
+      </div>
+      <p class="meta">Your note: {{ req.note }}</p>
+      {% if req.scheduled_at %}
+      <p class="session-pill">📅 Session scheduled: <strong>{{ req.scheduled_at|date:'M j, Y · H:i' }}</strong></p>
+      {% endif %}
+      {% if req.feedback %}
+      <div class="mentor-feedback-box">
+        <span class="eyebrow">Mentor reply</span>
+        <p>{{ req.feedback|linebreaksbr }}</p>
+      </div>
+      {% else %}
+      <p class="meta">Awaiting mentor reply.</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="grid mentor-directory">
+  {% for mentor in mentors %}
+  <article class="card mentor-card">
+    <span class="tag">{{ mentor.available_hours_per_month }} hrs / month</span>
+    <h3>{{ mentor.user.get_full_name|default:mentor.user.username }}</h3>
+    <p class="team">{{ mentor.organization|default:'Independent mentor' }}</p>
+    <p>{{ mentor.expertise }}</p>
+    <p>{{ mentor.bio }}</p>
+    <a class="button" href="{% url 'request_mentor' mentor.pk %}">Request mentorship</a>
+  </article>
+  {% empty %}
+  <p>Mentor profiles will appear here soon.</p>
+  {% endfor %}
+</section>
+{% endblock %}

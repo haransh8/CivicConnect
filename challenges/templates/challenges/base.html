@@ -1,0 +1,290 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CivicConnect{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'challenges/site.css' %}">
+</head>
+<body class="app-body">
+  <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
+
+  <div class="app-ambient" aria-hidden="true">
+    <span class="app-glow g1"></span>
+    <span class="app-glow g2"></span>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true">
+    {% if messages %}
+      {% for message in messages %}
+      <div class="toast toast-{{ message.tags|default:'info' }}" role="status">
+        <span>{{ message }}</span>
+        <button type="button" class="toast-close" aria-label="Dismiss notification">×</button>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="app-shell" id="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-head">
+        <a class="sidebar-brand" href="{% url 'challenge_list' %}">
+          <span class="sidebar-brand-mark" aria-hidden="true">✦</span>
+          <span class="sidebar-brand-text">CivicConnect</span>
+        </a>
+        <button type="button" class="sidebar-collapse-btn" id="sidebar-collapse-btn" aria-label="Collapse sidebar" aria-expanded="true" title="Toggle compact sidebar">⇄</button>
+      </div>
+
+      {% if user.is_authenticated %}
+      <a class="sidebar-user" href="{% url 'profile' %}" title="View and edit your profile">
+        <span class="sidebar-avatar" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+        <div class="sidebar-user-meta">
+          <strong>{{ user.get_full_name|default:user.username }}</strong>
+          <small>@{{ user.username }}</small>
+        </div>
+      </a>
+      {% endif %}
+
+      <nav class="sidebar-nav" aria-label="Workspace sections">
+        {% with url_name=request.resolver_match.url_name %}
+        <a class="side-link {% if url_name == 'challenge_list' or url_name == 'challenge_detail' or url_name == 'submit_solution' %}is-active{% endif %}" href="{% url 'challenge_list' %}">
+          <span class="side-icon" aria-hidden="true">◈</span>
+          <span class="side-label">Discover</span>
+        </a>
+        <a class="side-link {% if url_name == 'leaderboard' %}is-active{% endif %}" href="{% url 'leaderboard' %}">
+          <span class="side-icon" aria-hidden="true">★</span>
+          <span class="side-label">Leaderboard</span>
+        </a>
+        {% if user.is_authenticated %}
+        <a class="side-link {% if url_name == 'team_list' or url_name == 'team_detail' or url_name == 'create_team' %}is-active{% endif %}" href="{% url 'team_list' %}">
+          <span class="side-icon" aria-hidden="true">⬡</span>
+          <span class="side-label">Teams</span>
+        </a>
+        <a class="side-link {% if url_name == 'mentor_list' or url_name == 'request_mentor' %}is-active{% endif %}" href="{% url 'mentor_list' %}">
+          <span class="side-icon" aria-hidden="true">◎</span>
+          <span class="side-label">Mentors</span>
+        </a>
+        <a class="side-link {% if url_name == 'dashboard' %}is-active{% endif %}" href="{% url 'dashboard' %}">
+          <span class="side-icon" aria-hidden="true">▤</span>
+          <span class="side-label">Dashboard</span>
+        </a>
+        <a class="side-link {% if url_name == 'profile' %}is-active{% endif %}" href="{% url 'profile' %}">
+          <span class="side-icon" aria-hidden="true">☺</span>
+          <span class="side-label">Profile</span>
+        </a>
+        <a class="side-link side-link-cta {% if url_name == 'create_challenge' %}is-active{% endif %}" href="{% url 'create_challenge' %}">
+          <span class="side-icon" aria-hidden="true">＋</span>
+          <span class="side-label">Post a challenge</span>
+        </a>
+        {% endif %}
+        {% endwith %}
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="side-link side-link-subtle" href="{% url 'welcome' %}">
+          <span class="side-icon" aria-hidden="true">✧</span>
+          <span class="side-label">Welcome tour</span>
+        </a>
+        {% if user.is_authenticated %}
+        <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
+          {% csrf_token %}
+          <button type="submit" class="side-signout">
+            <span class="side-icon" aria-hidden="true">↪</span>
+            <span class="side-label">Sign out</span>
+          </button>
+        </form>
+        {% else %}
+        <a class="side-link side-link-cta" href="{% url 'login' %}">
+          <span class="side-icon" aria-hidden="true">→</span>
+          <span class="side-label">Sign in</span>
+        </a>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+    <div class="app-content">
+      <div class="mobile-topbar">
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+        <a class="brand" href="{% url 'challenge_list' %}">CivicConnect</a>
+      </div>
+
+      <main class="app-main page-enter">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const shell = document.getElementById("app-shell");
+    const sidebar = document.getElementById("sidebar");
+    const collapseBtn = document.getElementById("sidebar-collapse-btn");
+    const mobileBtn = document.getElementById("mobile-menu-btn");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const finePointer = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+    // 1. Toast notification stack (server messages + window.showToast helper)
+    const toastStack = document.getElementById("toast-stack");
+    function wireToast(toastEl) {
+      const closeBtn = toastEl.querySelector(".toast-close");
+      const removeToast = () => {
+        toastEl.classList.add("is-leaving");
+        window.setTimeout(() => toastEl.remove(), 220);
+      };
+      if (closeBtn) closeBtn.addEventListener("click", removeToast);
+      window.setTimeout(removeToast, 4600);
+    }
+    if (toastStack) {
+      toastStack.querySelectorAll(".toast").forEach(wireToast);
+    }
+    window.showToast = function (text, level) {
+      if (!toastStack) return;
+      const el = document.createElement("div");
+      el.className = "toast toast-" + (level || "success");
+      el.setAttribute("role", "status");
+      const span = document.createElement("span");
+      span.textContent = text;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-close";
+      btn.setAttribute("aria-label", "Dismiss notification");
+      btn.textContent = "×";
+      el.appendChild(span);
+      el.appendChild(btn);
+      toastStack.appendChild(el);
+      wireToast(el);
+    };
+
+    // 2. Top scroll-progress bar
+    const progressBar = document.getElementById("scroll-progress-bar");
+    function updateScrollProgress() {
+      if (!progressBar) return;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 0);
+      const pct = maxScroll > 0 ? Math.min(100, (window.scrollY / maxScroll) * 100) : 0;
+      progressBar.style.width = pct + "%";
+    }
+    updateScrollProgress();
+    window.addEventListener("scroll", updateScrollProgress, { passive: true });
+    window.addEventListener("resize", updateScrollProgress, { passive: true });
+
+    // 3. Desktop sidebar collapse (persisted in sessionStorage)
+    if (shell && collapseBtn) {
+      try {
+        if (sessionStorage.getItem("cc_sidebar_collapsed") === "1") {
+          shell.classList.add("is-collapsed");
+          collapseBtn.setAttribute("aria-expanded", "false");
+        }
+      } catch (e) {}
+      collapseBtn.addEventListener("click", () => {
+        const collapsed = shell.classList.toggle("is-collapsed");
+        collapseBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        try {
+          sessionStorage.setItem("cc_sidebar_collapsed", collapsed ? "1" : "0");
+        } catch (e) {}
+      });
+    }
+
+    // 4. Mobile drawer controls
+    function setMobileOpen(open) {
+      if (!sidebar || !backdrop || !mobileBtn) return;
+      sidebar.classList.toggle("is-open", open);
+      backdrop.hidden = !open;
+      mobileBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    if (mobileBtn) mobileBtn.addEventListener("click", () => setMobileOpen(!sidebar.classList.contains("is-open")));
+    if (backdrop) backdrop.addEventListener("click", () => setMobileOpen(false));
+
+    // 5. Headline reveal animation (staggered words on main H1)
+    if (!reducedMotion) {
+      document.querySelectorAll(".app-main h1").forEach((h1) => {
+        if (h1.dataset.revealed || h1.children.length > 0) return;
+        const words = (h1.textContent || "").trim().split(/\s+/);
+        if (words.length < 2 || words.length > 14) return;
+        h1.dataset.revealed = "1";
+        h1.classList.add("headline-reveal");
+        h1.textContent = "";
+        words.forEach((word, idx) => {
+          const span = document.createElement("span");
+          span.className = "headline-word";
+          span.style.animationDelay = Math.min(idx * 45, 360) + "ms";
+          span.textContent = word;
+          h1.appendChild(span);
+          if (idx < words.length - 1) h1.appendChild(document.createTextNode(" "));
+        });
+      });
+    }
+
+    // 6. Staggered scroll-reveal animations (without breaking card hover lift)
+    const revealTargets = document.querySelectorAll(
+      ".card, .panel, .compact-card, .leader-row, .task-card, .solution, .comment, .how-it-works article, .feature, .detail, .form-wrap, .metric-grid article, .impact-strip div"
+    );
+    if (!reducedMotion && "IntersectionObserver" in window && revealTargets.length) {
+      const observer = new IntersectionObserver((entries) => {
+        let batchIndex = 0;
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.style.transitionDelay = Math.min(batchIndex * 45, 270) + "ms";
+            entry.target.classList.add("is-revealed");
+            observer.unobserve(entry.target);
+            batchIndex++;
+          }
+        });
+      }, { threshold: 0.08, rootMargin: "0px 0px -20px 0px" });
+
+      revealTargets.forEach((el) => {
+        el.classList.add("reveal-on-scroll");
+        observer.observe(el);
+      });
+    } else {
+      revealTargets.forEach((el) => el.classList.add("is-revealed"));
+    }
+
+    // 7. Card spotlight & slight 3D tilt (desktop fine-pointer + non-reduced-motion only)
+    if (!reducedMotion && finePointer) {
+      document.querySelectorAll(".card, .compact-card, .mentor-card, .badge-card").forEach((card) => {
+        card.classList.add("interactive-card");
+        card.addEventListener("pointermove", (event) => {
+          const rect = card.getBoundingClientRect();
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          const rx = ((y / rect.height) - 0.5) * -5;
+          const ry = ((x / rect.width) - 0.5) * 5;
+          card.style.setProperty("--spot-x", x + "px");
+          card.style.setProperty("--spot-y", y + "px");
+          card.style.setProperty("--tilt-x", rx.toFixed(2) + "deg");
+          card.style.setProperty("--tilt-y", ry.toFixed(2) + "deg");
+        });
+        card.addEventListener("pointerleave", () => {
+          card.style.removeProperty("--tilt-x");
+          card.style.removeProperty("--tilt-y");
+        });
+      });
+    }
+
+    // 8. Smooth numeric count-up for impact & dashboard metric counters
+    if (!reducedMotion) {
+      document.querySelectorAll(".impact-strip strong, .metric-grid strong, .score strong, .ring-value").forEach((el) => {
+        const raw = (el.textContent || "").trim();
+        const target = parseInt(raw, 10);
+        if (!Number.isFinite(target) || target <= 0 || String(target) !== raw) return;
+        const duration = 550;
+        const start = performance.now();
+        function tick(now) {
+          const progress = Math.min((now - start) / duration, 1);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          el.textContent = String(Math.round(target * eased));
+          if (progress < 1) requestAnimationFrame(tick);
+          else el.textContent = raw;
+        }
+        requestAnimationFrame(tick);
+      });
+    }
+  })();
+  </script>
+</body>
+</html>

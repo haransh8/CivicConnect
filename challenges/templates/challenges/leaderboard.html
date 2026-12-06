@@ -1,0 +1,54 @@
+{% extends 'challenges/base.html' %}
+{% block title %}Leaderboard | CivicConnect{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">Recognising contribution</p>
+  <h1>Innovation leaderboard</h1>
+  <p>Points grow through meaningful participation, delivered solutions, and collaboration.</p>
+</section>
+<section class="leaderboard-layout">
+  <section class="panel">
+    <p class="eyebrow">Individual contributors</p>
+    <h2>This month’s builders</h2>
+    {% for profile in profiles %}
+    <article class="leader-row leader-row-rich">
+      <b>#{{ forloop.counter }}</b>
+      <div class="leader-main">
+        <div class="leader-name-line">
+          <strong>{{ profile.user.get_full_name|default:profile.user.username }}</strong>
+          {% if profile.earned_badges %}
+          <span class="leader-badges" aria-label="Earned badges">
+            {% for badge in profile.earned_badges %}
+            <span class="badge-pill" title="{{ badge.name }}: {{ badge.description }}">{{ badge.icon }}</span>
+            {% endfor %}
+          </span>
+          {% endif %}
+        </div>
+        <small>{{ profile.organization|default:profile.get_role_display }}</small>
+        <div class="leader-bar"><span style="width: {{ profile.progress_percent }}%"></span></div>
+      </div>
+      <em>{{ profile.points }} pts</em>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <p class="eyebrow">University rankings</p>
+    <h2>Collaborative campuses</h2>
+    {% for university in universities %}
+    <article class="leader-row leader-row-rich">
+      <b>#{{ forloop.counter }}</b>
+      <div class="leader-main">
+        <strong>{{ university.name }}</strong>
+        <small>{{ university.member_count }} contributors</small>
+        <div class="leader-bar"><span style="width: {{ university.progress_percent }}%"></span></div>
+      </div>
+      <em>{{ university.innovation_points }} pts</em>
+    </article>
+    {% empty %}
+    <p>University rankings will appear as people join.</p>
+    {% endfor %}
+    <div class="badge-note">✦ Earn badges automatically at 75, 300, and 600 points as you submit solutions and collaborate.</div>
+  </section>
+</section>
+{% endblock %}

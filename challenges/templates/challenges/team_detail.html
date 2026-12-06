@@ -1,0 +1,319 @@
+{% extends 'challenges/base.html' %}
+{% block title %}{{ team.name }} | CivicConnect{% endblock %}
+{% block content %}
+<section class="team-banner">
+  <div class="team-banner-top">
+    <div>
+      <p class="eyebrow">Project room</p>
+      <h1>{{ team.name }}</h1>
+      <p>{{ team.description }}</p>
+      <a href="{{ team.challenge.get_absolute_url }}">{{ team.challenge.title }} →</a>
+    </div>
+    {% if not is_member %}
+    <span class="readonly-pill" role="status">Read-only view · Members only</span>
+    {% elif is_lead %}
+    <span class="lead-pill">✦ Team lead</span>
+    {% endif %}
+  </div>
+</section>
+
+<section class="team-layout">
+  <div>
+    <section class="panel">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Delivery workflow</p>
+          <h2>Kanban task board</h2>
+        </div>
+        <span id="total-task-count">{{ tasks|length }} tasks</span>
+      </div>
+
+      <div class="kanban-board" id="kanban-board" data-team-id="{{ team.pk }}">
+        {% for col in kanban_columns %}
+        <div class="kanban-col" data-status="{{ col.status }}" data-label="{{ col.label }}">
+          <div class="kanban-col-head">
+            <strong>{{ col.label }}</strong>
+            <span class="kanban-count" data-count-for="{{ col.status }}">{{ col.tasks|length }}</span>
+          </div>
+          <div class="kanban-dropzone" data-status="{{ col.status }}">
+            {% for task in col.tasks %}
+            <article class="task-card {{ task.status }}" data-task-id="{{ task.pk }}" data-move-url="{% url 'move_task' team.pk task.pk %}" {% if is_member %}draggable="true"{% endif %}>
+              <div class="task-card-top">
+                <span class="priority-pill {{ task.priority }}">{{ task.get_priority_display }}</span>
+                {% if task.due_date %}<small class="task-due">{{ task.due_date|date:'M j' }}</small>{% endif %}
+              </div>
+              <h3>{{ task.title }}</h3>
+              {% if task.description %}<p>{{ task.description }}</p>{% endif %}
+              <small class="task-assignee">
+                {% if task.assigned_to %}
+                  {{ task.assigned_to.get_full_name|default:task.assigned_to.username }}
+                {% else %}
+                  Unassigned
+                {% endif %}
+              </small>
+              {% if is_member %}
+              <div class="task-move-controls" aria-label="Move task {{ task.title }}">
+                {% if col.prev_status %}
+                <form method="post" action="{% url 'move_task' team.pk task.pk %}" class="task-move-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="status" value="{{ col.prev_status }}">
+                  <button type="submit" class="task-arrow-btn" data-target-status="{{ col.prev_status }}" title="Move back" aria-label="Move {{ task.title }} to previous column">←</button>
+                </form>
+                {% endif %}
+                {% if col.next_status %}
+                <form method="post" action="{% url 'move_task' team.pk task.pk %}" class="task-move-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="status" value="{{ col.next_status }}">
+                  <button type="submit" class="task-arrow-btn" data-target-status="{{ col.next_status }}" title="Move forward" aria-label="Move {{ task.title }} to next column">→</button>
+                </form>
+                {% endif %}
+              </div>
+              {% endif %}
+            </article>
+            {% empty %}
+            <p class="kanban-empty">No tasks here</p>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if is_member %}
+      <details>
+        <summary>+ Add a task</summary>
+        <form method="post" action="{% url 'add_task' team.pk %}">
+          {% csrf_token %}
+          {{ task_form.as_p }}
+          <button class="button" type="submit">Add task</button>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <p class="eyebrow">Project discussion</p>
+      <h2>Team messages <small class="live-note">● syncs quietly in background</small></h2>
+      <div class="message-feed" id="team-message-feed" data-updates-url="{% url 'team_updates' team.pk %}">
+        {% for message in messages_feed %}
+        <article data-message-id="{{ message.pk }}">
+          <strong>{{ message.author.get_full_name|default:message.author.username }}</strong>
+          <small>{{ message.created_at|date:'M j, H:i' }}</small>
+          <p>{{ message.body|linebreaksbr }}</p>
+        </article>
+        {% empty %}
+        <p class="empty-feed">Start the room with a project update.</p>
+        {% endfor %}
+      </div>
+      {% if is_member %}
+      <form method="post" action="{% url 'add_team_message' team.pk %}" id="team-message-form">
+        {% csrf_token %}
+        {{ message_form.as_p }}
+        <button class="button" type="submit">Send message</button>
+      </form>
+      {% else %}
+      <p class="meta">Only team members can post messages in this project room.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="panel">
+    <p class="eyebrow">Contributors</p>
+    <h2>Team members</h2>
+    {% for membership in memberships %}
+    <p class="member-row">
+      <b>{{ membership.user.get_full_name|default:membership.user.username }}</b>
+      <br><small>{{ membership.get_role_display }}{% if membership.user.profile.skills %} · {{ membership.user.profile.skills }}{% endif %}</small>
+    </p>
+    {% endfor %}
+    {% if is_lead %}
+    <details>
+      <summary>+ Invite a member</summary>
+      <form method="post" action="{% url 'invite_team_member' team.pk %}">
+        {% csrf_token %}
+        {{ member_form.as_p }}
+        <button class="button" type="submit">Add member</button>
+      </form>
+    </details>
+    {% elif is_member %}
+    <p class="meta">Only team leads can invite or update member roles.</p>
+    {% endif %}
+  </aside>
+</section>
+
+<script>
+(function () {
+  // 1. Quiet background polling for team messages (never reloads page or wipes typed input)
+  const feed = document.getElementById("team-message-feed");
+  if (feed && feed.dataset.updatesUrl) {
+    let lastSig = Array.from(feed.querySelectorAll("article[data-message-id]"))
+      .map((el) => el.dataset.messageId)
+      .join(",");
+
+    async function refreshMessagesQuietly() {
+      if (document.hidden) return;
+      try {
+        const resp = await fetch(feed.dataset.updatesUrl, { headers: { Accept: "application/json" } });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const items = data.messages || [];
+        const sig = items.map((m) => String(m.id)).join(",");
+        if (sig === lastSig) return;
+        lastSig = sig;
+        feed.innerHTML = "";
+        if (!items.length) {
+          const empty = document.createElement("p");
+          empty.className = "empty-feed";
+          empty.textContent = "Start the room with a project update.";
+          feed.appendChild(empty);
+          return;
+        }
+        items.forEach((msg) => {
+          const art = document.createElement("article");
+          art.dataset.messageId = String(msg.id);
+          const strong = document.createElement("strong");
+          strong.textContent = msg.author;
+          const small = document.createElement("small");
+          small.textContent = msg.created_at;
+          const p = document.createElement("p");
+          p.textContent = msg.body;
+          art.appendChild(strong);
+          art.appendChild(document.createTextNode(" "));
+          art.appendChild(small);
+          art.appendChild(p);
+          feed.appendChild(art);
+        });
+      } catch (e) {}
+    }
+    window.setInterval(refreshMessagesQuietly, 15000);
+  }
+
+  // 2. Kanban drag-and-drop & keyboard arrow moves
+  const board = document.getElementById("kanban-board");
+  if (!board) return;
+  const statuses = ["todo", "in_progress", "review", "done"];
+  const csrfInput = document.querySelector("input[name='csrfmiddlewaretoken']");
+  const csrfToken = csrfInput ? csrfInput.value : "";
+
+  function refreshColumnCountsAndArrows() {
+    board.querySelectorAll(".kanban-col").forEach((col, colIdx) => {
+      const status = col.dataset.status;
+      const zone = col.querySelector(".kanban-dropzone");
+      const cards = zone ? Array.from(zone.querySelectorAll(".task-card")) : [];
+      const countEl = col.querySelector("[data-count-for]");
+      if (countEl) countEl.textContent = String(cards.length);
+      const emptyEl = zone ? zone.querySelector(".kanban-empty") : null;
+      if (cards.length === 0 && !emptyEl && zone) {
+        const p = document.createElement("p");
+        p.className = "kanban-empty";
+        p.textContent = "No tasks here";
+        zone.appendChild(p);
+      } else if (cards.length > 0 && emptyEl) {
+        emptyEl.remove();
+      }
+      cards.forEach((card) => {
+        statuses.forEach((s) => card.classList.remove(s));
+        card.classList.add(status);
+        const controls = card.querySelector(".task-move-controls");
+        if (!controls) return;
+        const moveUrl = card.dataset.moveUrl;
+        controls.innerHTML = "";
+        const prevStatus = colIdx > 0 ? statuses[colIdx - 1] : "";
+        const nextStatus = colIdx < statuses.length - 1 ? statuses[colIdx + 1] : "";
+        [[prevStatus, "←", "Move back"], [nextStatus, "→", "Move forward"]].forEach(([target, glyph, label]) => {
+          if (!target) return;
+          const form = document.createElement("form");
+          form.method = "post";
+          form.action = moveUrl;
+          form.className = "task-move-form";
+          form.innerHTML = '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">' +
+            '<input type="hidden" name="status" value="' + target + '">' +
+            '<button type="submit" class="task-arrow-btn" data-target-status="' + target + '" title="' + label + '" aria-label="' + label + '">' + glyph + '</button>';
+          controls.appendChild(form);
+        });
+      });
+    });
+  }
+
+  async function persistMove(card, targetStatus) {
+    const previousZone = card ? card.parentElement : null;
+    const targetZone = board.querySelector('.kanban-dropzone[data-status="' + targetStatus + '"]');
+    if (!targetZone || !card) return;
+    targetZone.appendChild(card);
+    refreshColumnCountsAndArrows();
+
+    const body = new URLSearchParams();
+    body.set("status", targetStatus);
+    body.set("csrfmiddlewaretoken", csrfToken);
+
+    try {
+      const resp = await fetch(card.dataset.moveUrl, {
+        method: "POST",
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          Accept: "application/json",
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: body.toString(),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (window.showToast) window.showToast("Moved task to " + data.label + ".", "success");
+      } else {
+        if (previousZone) previousZone.appendChild(card);
+        refreshColumnCountsAndArrows();
+        if (window.showToast) window.showToast("Could not move task.", "error");
+      }
+    } catch (e) {
+      if (previousZone) previousZone.appendChild(card);
+      refreshColumnCountsAndArrows();
+      if (window.showToast) window.showToast("Network error while moving task.", "error");
+    }
+  }
+
+  let draggedCard = null;
+  board.addEventListener("dragstart", (event) => {
+    const card = event.target.closest(".task-card[draggable='true']");
+    if (!card) return;
+    draggedCard = card;
+    card.classList.add("is-dragging");
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", card.dataset.taskId || "");
+    }
+  });
+  board.addEventListener("dragend", () => {
+    if (draggedCard) draggedCard.classList.remove("is-dragging");
+    draggedCard = null;
+    board.querySelectorAll(".kanban-dropzone").forEach((z) => z.classList.remove("is-drop-target"));
+  });
+  board.querySelectorAll(".kanban-dropzone").forEach((zone) => {
+    zone.addEventListener("dragover", (event) => {
+      if (!draggedCard) return;
+      event.preventDefault();
+      zone.classList.add("is-drop-target");
+    });
+    zone.addEventListener("dragleave", () => zone.classList.remove("is-drop-target"));
+    zone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      zone.classList.remove("is-drop-target");
+      if (!draggedCard) return;
+      const targetStatus = zone.dataset.status;
+      if (!draggedCard.classList.contains(targetStatus)) {
+        persistMove(draggedCard, targetStatus);
+      }
+    });
+  });
+
+  board.addEventListener("submit", (event) => {
+    const form = event.target.closest(".task-move-form");
+    if (!form) return;
+    event.preventDefault();
+    const card = form.closest(".task-card");
+    const targetInput = form.querySelector("input[name='status']");
+    if (card && targetInput) {
+      persistMove(card, targetInput.value);
+    }
+  });
+})();
+</script>
+{% endblock %}

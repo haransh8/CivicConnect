@@ -1,0 +1,345 @@
+{% extends 'challenges/auth_base.html' %}
+{% block title %}Sign in | CivicConnect{% endblock %}
+{% block topbar_action %}
+  <a class="auth-ghost-link" href="{% url 'welcome' %}">Welcome tour</a>
+  <a class="auth-ghost-link" href="{% url 'register' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Create account →</a>
+{% endblock %}
+{% block content %}
+<section class="auth-shell auth-shell-standalone">
+  <aside class="auth-showcase auth-showcase-animated">
+    <div class="auth-showcase-header">
+      <div class="auth-showcase-copy">
+        <p class="eyebrow">University × Industry × Civic Action</p>
+        <h1>Turn real societal challenges into shared solutions.</h1>
+        <p class="auth-lead">Sign in to discover skill-matched challenges, collaborate in project rooms, and track prototypes from idea to pilot.</p>
+      </div>
+      <div class="auth-orbit-emblem" aria-hidden="true">
+        <div class="auth-orbit-ring">
+          <span class="orbit-node n1"><span>♻</span></span>
+          <span class="orbit-node n2"><span>✦</span></span>
+          <span class="orbit-node n3"><span>⌁</span></span>
+        </div>
+        <div class="auth-orbit-core">
+          <strong>Live<br>Impact</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="role-explorer" aria-label="Role preview switcher">
+      <div class="role-explorer-head">
+        <span>Explore your workspace by role</span>
+      </div>
+      <div class="role-tabs" role="tablist" aria-label="Workspace roles">
+        <button type="button" class="role-tab is-active" role="tab" aria-selected="true" data-role="student">Student</button>
+        <button type="button" class="role-tab" role="tab" aria-selected="false" data-role="organization">Partner</button>
+        <button type="button" class="role-tab" role="tab" aria-selected="false" data-role="mentor">Mentor</button>
+        <button type="button" class="role-tab" role="tab" aria-selected="false" data-role="administrator">Admin</button>
+      </div>
+      <article class="role-preview-card" id="role-preview-card" aria-live="polite">
+        <div class="role-preview-top">
+          <span class="role-badge" id="role-preview-badge">Student workspace</span>
+          <span class="role-dest" id="role-preview-dest">→ Personalized dashboard</span>
+        </div>
+        <h2 id="role-preview-title">Discover skill-matched challenges</h2>
+        <p id="role-preview-desc">Get matched with open challenges based on your skills, join collaboration teams, and submit prototypes.</p>
+        <ul class="role-perks" id="role-preview-perks">
+          <li>Tailored challenge recommendations from your skills &amp; interests</li>
+          <li>Team task boards, discussion rooms, and solution stage tracking</li>
+          <li>Earn points and climb the university &amp; contributor leaderboard</li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="auth-pulse" aria-label="Live platform activity">
+      <div><strong>{{ platform_stats.challenges }}</strong><span>live challenges</span></div>
+      <div><strong>{{ platform_stats.partners }}</strong><span>partner orgs</span></div>
+      <div><strong>{{ platform_stats.teams }}</strong><span>active teams</span></div>
+    </div>
+  </aside>
+
+  <section class="auth-card auth-card-elevated" aria-label="Sign in form">
+    <div class="auth-card-shimmer" aria-hidden="true"></div>
+
+    {% if next_url %}
+    <div class="auth-notice" role="status">
+      <strong>Sign in required</strong>
+      <span>Authenticate below to continue to <code>{{ next_url }}</code>.</span>
+    </div>
+    {% endif %}
+
+    <div class="auth-panel-head">
+      <p class="auth-kicker">Member access</p>
+      <h2>Sign in to CivicConnect</h2>
+      <p>Enter your credentials or launch a local demo profile.</p>
+    </div>
+
+    {% if login_form.errors %}
+    <div class="auth-alert auth-shake" role="alert">
+      <strong>Could not sign you in.</strong>
+      <span>Check your username and password, or pick a local demo profile below.</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}" class="auth-form" id="signin-form" novalidate>
+      {% csrf_token %}
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+      <div class="field-group">
+        <label for="{{ login_form.username.id_for_label }}">Username</label>
+        <div class="input-wrap">
+          {{ login_form.username }}
+          <button type="button" class="input-action clear-btn" id="clear-username" aria-label="Clear username" hidden>×</button>
+        </div>
+        {% if login_form.username.errors %}<p class="field-error">{{ login_form.username.errors|join:', ' }}</p>{% endif %}
+      </div>
+
+      <div class="field-group">
+        <div class="field-label-row">
+          <label for="{{ login_form.password.id_for_label }}">Password</label>
+          <span class="caps-warning" id="caps-warning" hidden>Caps Lock is on</span>
+        </div>
+        <div class="input-wrap">
+          {{ login_form.password }}
+          <button type="button" class="input-action password-toggle" data-toggle-password="{{ login_form.password.id_for_label }}" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+        {% if login_form.password.errors %}<p class="field-error">{{ login_form.password.errors|join:', ' }}</p>{% endif %}
+      </div>
+
+      <label class="remember-row" for="{{ login_form.remember_me.id_for_label }}">
+        {{ login_form.remember_me }}
+        <span>{{ login_form.remember_me.label }}</span>
+      </label>
+
+      <div id="demo-fill-status" class="demo-fill-status" hidden aria-live="polite"></div>
+
+      <button class="button auth-submit auth-submit-animated" type="submit" id="signin-submit">
+        <span class="btn-spinner" aria-hidden="true"></span>
+        <span class="btn-label">Sign in to workspace →</span>
+      </button>
+    </form>
+
+    {% if demo_accounts %}
+    <div class="demo-section">
+      <div class="demo-section-head">
+        <span>Quick local demo accounts</span>
+        <small>Password: <code>CivicConnect2026!</code></small>
+      </div>
+      <div class="demo-grid" id="demo-grid">
+        {% for account in demo_accounts %}
+        <div class="demo-card" data-username="{{ account.username }}" data-preview-role="{{ account.preview_role }}" data-name="{{ account.name }}">
+          <button type="button" class="demo-fill-btn" title="Fill credentials for {{ account.name }}">
+            <span class="demo-avatar">{{ account.initials }}</span>
+            <span class="demo-info">
+              <strong>{{ account.name }}</strong>
+              <small>{{ account.role }} · {{ account.organization }}</small>
+            </span>
+            <span class="demo-meta">{{ account.points }} pts</span>
+          </button>
+          <button type="button" class="demo-instant-btn" title="Sign in immediately as {{ account.username }}">Go →</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <footer class="auth-card-footer">
+      <span>New to CivicConnect?</span>
+      <a href="{% url 'register' %}{% if next_url %}?next={{ next_url|urlencode }}{% endif %}">Create a separate account →</a>
+    </footer>
+  </section>
+</section>
+
+<script>
+(function () {
+  const ROLE_DATA = {
+    student: {
+      badge: "Student workspace",
+      dest: "→ Personalized dashboard",
+      title: "Discover skill-matched challenges",
+      desc: "Get matched with open challenges based on your skills, join collaboration teams, and submit prototypes.",
+      perks: [
+        "Tailored challenge recommendations from your skills & interests",
+        "Team task boards, discussion rooms, and solution stage tracking",
+        "Earn points and climb the university & contributor leaderboard"
+      ]
+    },
+    organization: {
+      badge: "Partner workspace",
+      dest: "→ Partner studio",
+      title: "Turn real needs into active pilots",
+      desc: "Publish societal challenges, review incoming student proposals, and track team progress in one place.",
+      perks: [
+        "Publish challenges with clear constraints, timelines, and categories",
+        "Monitor submitted solutions, GitHub repos, and live prototypes",
+        "Collaborate directly with university cohorts and mentors"
+      ]
+    },
+    mentor: {
+      badge: "Mentor hub",
+      dest: "→ Mentor queue",
+      title: "Guide teams toward practical impact",
+      desc: "Share domain feedback on challenge threads, respond to mentorship requests, and unblock student prototypes.",
+      perks: [
+        "Highlighted mentor feedback badges on challenge discussions",
+        "Manage incoming mentorship requests by challenge topic",
+        "Co-shape pilot feasibility with university & industry teams"
+      ]
+    },
+    administrator: {
+      badge: "Platform admin",
+      dest: "→ Impact overview",
+      title: "Steer ecosystem health & delivery",
+      desc: "Track solution delivery stages across every challenge, review mentor activity, and manage partner records.",
+      perks: [
+        "Real-time delivery pipeline breakdown across all solution stages",
+        "Oversight of mentor requests, team activity, and partner listings",
+        "Full Django admin access for governance and seed management"
+      ]
+    }
+  };
+
+  const roleTabs = document.querySelectorAll(".role-tab");
+  const previewCard = document.getElementById("role-preview-card");
+  const previewBadge = document.getElementById("role-preview-badge");
+  const previewDest = document.getElementById("role-preview-dest");
+  const previewTitle = document.getElementById("role-preview-title");
+  const previewDesc = document.getElementById("role-preview-desc");
+  const previewPerks = document.getElementById("role-preview-perks");
+  const demoCards = document.querySelectorAll(".demo-card");
+
+  function selectRolePreview(roleKey) {
+    const info = ROLE_DATA[roleKey] || ROLE_DATA.student;
+    roleTabs.forEach((btn) => {
+      const active = btn.dataset.role === roleKey;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    previewCard.classList.remove("is-updating");
+    void previewCard.offsetWidth;
+    previewCard.classList.add("is-updating");
+    previewBadge.textContent = info.badge;
+    previewDest.textContent = info.dest;
+    previewTitle.textContent = info.title;
+    previewDesc.textContent = info.desc;
+    previewPerks.innerHTML = "";
+    info.perks.forEach((text, index) => {
+      const li = document.createElement("li");
+      li.style.animationDelay = (index * 55) + "ms";
+      li.textContent = text;
+      previewPerks.appendChild(li);
+    });
+    demoCards.forEach((card) => {
+      card.classList.toggle("is-highlighted", card.dataset.previewRole === roleKey);
+    });
+  }
+
+  roleTabs.forEach((btn) => {
+    btn.addEventListener("click", () => selectRolePreview(btn.dataset.role));
+  });
+
+  document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    const input = document.getElementById(btn.dataset.togglePassword);
+    if (!input) return;
+    btn.addEventListener("click", () => {
+      const showing = input.type === "text";
+      input.type = showing ? "password" : "text";
+      btn.textContent = showing ? "Show" : "Hide";
+      btn.setAttribute("aria-pressed", showing ? "false" : "true");
+      btn.setAttribute("aria-label", showing ? "Show password" : "Hide password");
+      input.focus();
+    });
+  });
+
+  const signinForm = document.getElementById("signin-form");
+  const signinSubmit = document.getElementById("signin-submit");
+  const usernameInput = document.getElementById("{{ login_form.username.id_for_label }}");
+  const passwordInput = document.getElementById("{{ login_form.password.id_for_label }}");
+  const clearBtn = document.getElementById("clear-username");
+  const capsWarning = document.getElementById("caps-warning");
+
+  function syncClearButton() {
+    if (clearBtn && usernameInput) {
+      clearBtn.hidden = !usernameInput.value.length;
+    }
+  }
+  if (usernameInput && clearBtn) {
+    syncClearButton();
+    usernameInput.addEventListener("input", syncClearButton);
+    clearBtn.addEventListener("click", () => {
+      usernameInput.value = "";
+      syncClearButton();
+      usernameInput.focus();
+    });
+  }
+
+  if (passwordInput && capsWarning) {
+    const checkCaps = (event) => {
+      if (typeof event.getModifierState === "function") {
+        capsWarning.hidden = !event.getModifierState("CapsLock");
+      }
+    };
+    passwordInput.addEventListener("keydown", checkCaps);
+    passwordInput.addEventListener("keyup", checkCaps);
+    passwordInput.addEventListener("blur", () => { capsWarning.hidden = true; });
+  }
+
+  function setSubmittingState(button, text) {
+    if (!button) return;
+    button.classList.add("is-loading");
+    button.disabled = true;
+    const label = button.querySelector(".btn-label");
+    if (label) label.textContent = text;
+  }
+
+  const fillStatus = document.getElementById("demo-fill-status");
+  demoCards.forEach((card) => {
+    const fillBtn = card.querySelector(".demo-fill-btn");
+    const goBtn = card.querySelector(".demo-instant-btn");
+    const username = card.dataset.username;
+    const role = card.dataset.previewRole;
+    const displayName = card.dataset.name;
+
+    function fillCredentials() {
+      if (!usernameInput || !passwordInput) return;
+      usernameInput.value = username;
+      passwordInput.value = "CivicConnect2026!";
+      syncClearButton();
+      selectRolePreview(role);
+      demoCards.forEach((c) => c.classList.remove("is-selected"));
+      card.classList.add("is-selected");
+      usernameInput.classList.remove("input-flash");
+      passwordInput.classList.remove("input-flash");
+      void usernameInput.offsetWidth;
+      usernameInput.classList.add("input-flash");
+      passwordInput.classList.add("input-flash");
+      if (fillStatus) {
+        fillStatus.hidden = false;
+        fillStatus.textContent = "Loaded credentials for " + displayName + " (@" + username + "). Click Sign in to continue.";
+      }
+    }
+
+    if (fillBtn) {
+      fillBtn.addEventListener("click", () => {
+        fillCredentials();
+        if (signinSubmit) signinSubmit.focus();
+      });
+    }
+    if (goBtn) {
+      goBtn.addEventListener("click", () => {
+        fillCredentials();
+        if (signinForm) {
+          setSubmittingState(signinSubmit, "Signing in…");
+          signinForm.submit();
+        }
+      });
+    }
+  });
+
+  if (signinForm) {
+    signinForm.addEventListener("submit", () => {
+      setSubmittingState(signinSubmit, "Signing in…");
+    });
+  }
+})();
+</script>
+{% endblock %}

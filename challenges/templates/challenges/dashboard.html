@@ -1,0 +1,35 @@
+{% extends 'challenges/base.html' %}
+{% block title %}{{ role }} dashboard | CivicConnect{% endblock %}
+{% block content %}
+<section class="dashboard-hero">
+  <div class="hero-with-ring">
+    <div>
+      <p class="eyebrow">{{ role }} dashboard</p>
+      <h1>Welcome back, {{ user.first_name|default:user.username }}.</h1>
+      <p>See where your work is creating momentum across the CivicConnect network.</p>
+      <div class="dashboard-badges-row">
+        <div class="score">✦ <strong>{{ profile.points }}</strong> innovation points</div>
+        {% for award in achievements %}
+        <span class="earned-chip" title="{{ award.badge.description }}">{{ award.badge.icon }} {{ award.badge.name }}</span>
+        {% endfor %}
+        <a class="hero-link-pill" href="{% url 'profile' %}">Edit skills &amp; badges →</a>
+      </div>
+    </div>
+    <div class="points-ring-wrap" aria-label="{{ profile.points }} innovation points, {{ ring_percent }} percent to next badge">
+      <svg class="points-ring" viewBox="0 0 100 100">
+        <circle class="ring-track" cx="50" cy="50" r="42" />
+        <circle class="ring-fill" cx="50" cy="50" r="42" style="--ring-offset: {{ ring_dashoffset }};" />
+      </svg>
+      <div class="ring-center">
+        <strong class="ring-value">{{ profile.points }}</strong>
+        <small>{% if next_badge %}→ {{ next_badge.points_required }}{% else %}max tier{% endif %}</small>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="metric-grid"><article><strong>{{ stats.total_challenges }}</strong><span>Total challenges</span></article><article><strong>{{ stats.active_projects }}</strong><span>Active projects</span></article><article><strong>{{ stats.submitted_solutions }}</strong><span>Submitted solutions</span></article><article><strong>{{ stats.collaborations }}</strong><span>Collaboration teams</span></article></section>
+{% if partner_stats %}<section class="panel"><p class="eyebrow">Partner impact</p><h2>{{ profile.organization }}</h2><div class="mini-metrics"><span><b>{{ partner_stats.challenges }}</b> challenges hosted</span><span><b>{{ partner_stats.solutions }}</b> solution proposals</span><span><b>{{ partner_stats.teams }}</b> teams collaborating</span></div>{% for challenge in partner_challenges %}<p><a href="{{ challenge.get_absolute_url }}">{{ challenge.title }}</a> · {{ challenge.get_status_display }}</p>{% endfor %}</section>{% endif %}
+{% if stage_breakdown %}<section class="panel"><p class="eyebrow">Platform delivery health</p><h2>Project stages</h2><div class="stage-grid">{% for item in stage_breakdown %}<span><b>{{ item.total }}</b>{{ item.stage|title }}</span>{% endfor %}</div><h3>Recent mentor requests</h3>{% for item in recent_requests %}<p>{{ item.student.get_full_name|default:item.student.username }} → {{ item.mentor }} · {{ item.get_status_display }}</p>{% empty %}<p>No requests yet.</p>{% endfor %}</section>{% endif %}
+{% if recommendations %}<section class="panel"><div class="section-head"><div><p class="eyebrow">Recommended for you</p><h2>Match your skills to a challenge</h2></div><a href="{% url 'profile' %}">Tune skills →</a></div><div class="compact-grid">{% for challenge in recommendations %}<a class="compact-card" href="{{ challenge.get_absolute_url }}"><span>{{ challenge.get_category_display }}</span><strong>{{ challenge.title }}</strong><small>{{ challenge.partner|default:'Community partner' }}</small></a>{% endfor %}</div></section>{% endif %}
+<section class="dashboard-columns"><div class="panel"><div class="section-head"><h2>My teams</h2><a href="{% url 'create_team' %}">New team</a></div>{% for team in my_teams %}<p><a href="{% url 'team_detail' team.pk %}">{{ team.name }}</a><br><small>{{ team.challenge.title }}</small></p>{% empty %}<p>Join or create a team to begin collaborating.</p>{% endfor %}</div><div class="panel"><h2>My tasks</h2>{% for task in tasks %}<p><span class="task-dot {{ task.status }}"></span><b>{{ task.title }}</b><br><small>{{ task.team.name }} · {{ task.get_status_display }}</small></p>{% empty %}<p>Your task list is clear.</p>{% endfor %}</div></section>
+{% endblock %}
