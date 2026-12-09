@@ -1,14 +1,21 @@
 """Settings for the CivicConnect challenge platform."""
 from pathlib import Path
+import importlib.util
 import os
+from urllib.parse import parse_qs, unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+IS_VERCEL = bool(os.environ.get("VERCEL"))
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "change-this-development-key")
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() == "true"
-ALLOWED_HOSTS = os.environ.get(
-    "DJANGO_ALLOWED_HOSTS",
-    "127.0.0.1,localhost,testserver,civic-connect-gen.vercel.app"
-).split(",")
+DEBUG = os.environ.get("DJANGO_DEBUG", "False" if IS_VERCEL else "True").lower() == "true"
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get(
+        "DJANGO_ALLOWED_HOSTS",
+        "127.0.0.1,localhost,testserver,civic-connect-gen.vercel.app,.vercel.app",
+    ).split(",")
+    if host.strip()
+]
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -22,6 +29,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    *(
+        ["whitenoise.middleware.WhiteNoiseMiddleware"]
+        if importlib.util.find_spec("whitenoise") is not None
+        else []
+    ),
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -43,8 +55,31 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
-# SQLite works immediately for local development. Set DB_ENGINE=postgres to use PostgreSQL.
-if os.environ.get("DB_ENGINE") == "postgres":
+def _database_from_url(database_url: str) -> dict:
+    """Parse a PostgreSQL connection URL into a Django DATABASES['default'] dict."""
+    parsed = urlparse(database_url)
+    query = parse_qs(parsed.query)
+    options = {}
+    if "sslmode" in query and query["sslmode"]:
+        options["sslmode"] = query["sslmode"][0]
+    config = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": unquote(parsed.path.lstrip("/")),
+        "USER": unquote(parsed.username or ""),
+        "PASSWORD": unquote(parsed.password or ""),
+        "HOST": parsed.hostname or "localhost",
+        "PORT": str(parsed.port or 5432),
+    }
+    if options:
+        config["OPTIONS"] = options
+    return config
+
+
+# Use DATABASE_URL/POSTGRES_URL or DB_ENGINE=postgres in production; fall back to /tmp on Vercel.
+_database_url = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+if _database_url:
+    DATABASES = {"default": _database_from_url(_database_url)}
+elif os.environ.get("DB_ENGINE") == "postgres":
     DATABASES = {"default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("POSTGRES_DB", "civicconnect"),
@@ -53,6 +88,8 @@ if os.environ.get("DB_ENGINE") == "postgres":
         "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
     }}
+elif IS_VERCEL:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": Path("/tmp/db.sqlite3")}}
 else:
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 
@@ -67,6 +104,7 @@ TIME_ZONE = "Asia/Kolkata"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "challenges" / "static"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
@@ -76,5 +114,6 @@ LOGOUT_REDIRECT_URL = "login"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CSRF_TRUSTED_ORIGINS = [
-    'https://civic-connect-gen.vercel.app',
+    "https://civic-connect-gen.vercel.app",
+    "https://*.vercel.app",
 ]
