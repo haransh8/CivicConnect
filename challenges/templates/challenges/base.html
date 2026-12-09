@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CivicConnect{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'challenges/site.css' %}">
+  <script src="{% static 'challenges/theme.js' %}"></script>
 </head>
 <body class="app-body">
   <div class="scroll-progress" aria-hidden="true"><span id="scroll-progress-bar"></span></div>
@@ -109,6 +110,17 @@
       <div class="mobile-topbar">
         <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
         <a class="brand" href="{% url 'challenge_list' %}">CivicConnect</a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false">
+          <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span class="theme-toggle-label">Dark</span>
+        </button>
+      </div>
+
+      <div class="app-topbar-utility">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false">
+          <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span class="theme-toggle-label">Dark</span>
+        </button>
       </div>
 
       <main class="app-main page-enter">

@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CivicConnect{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'challenges/site.css' %}">
+  <script src="{% static 'challenges/theme.js' %}"></script>
 </head>
 <body class="auth-body">
   <div class="auth-stage" aria-hidden="true">
@@ -23,6 +24,10 @@
       </a>
       <div class="auth-topbar-actions">
         {% block topbar_action %}{% endblock %}
+        <button type="button" class="theme-toggle theme-toggle-auth" data-theme-toggle aria-label="Switch to dark mode" aria-pressed="false">
+          <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span class="theme-toggle-label">Dark</span>
+        </button>
       </div>
     </header>
 
